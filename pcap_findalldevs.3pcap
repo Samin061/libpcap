@@ -255,6 +255,17 @@ or a
 (for
 .BR AF_LINK ).
 .PP
+Some platforms report an address that is shorter than the structure for
+its address family, with the bytes at the end of the address omitted;
+for example, on macOS and OpenBSD,
+.BR getifaddrs ()
+reports the IPv4 netmask 255.255.255.0 as a 7-byte
+.BR "struct sockaddr_in" .
+.BR pcap_findalldevs ()
+pads such an address with zero bytes, so the whole structure for the
+address family can be read and the omitted bytes of the address read as
+0.
+.PP
 The list of devices must be freed with
 .BR pcap_freealldevs (),
 which frees the list pointed to by

@@ -732,12 +732,37 @@ pcap_findalldevs(pcap_if_t **alldevsp, char *errbuf)
 	return (0);
 }
 
+/*
+ * Make a copy of an address to hand to an application.
+ *
+ * Some platforms hand us an address that is shorter than the structure
+ * for its address family, with the bytes at the end of the address
+ * omitted rather than zeroed; on macOS and OpenBSD, for example,
+ * getifaddrs() reports the IPv4 netmask 255.255.255.0 as a 7-byte
+ * struct sockaddr_in, carrying only the non-zero bytes of sin_addr.
+ * Some of our callers also pass the size of a struct sockaddr for an
+ * address that may be in a larger family-specific structure.
+ *
+ * Applications read what we hand them as the structure for the address
+ * family, as pcap_findalldevs(3PCAP) says they can, so allocate room
+ * for any address structure and zero out the part the platform did not
+ * give us; otherwise they read past the end of the allocation, and the
+ * omitted bytes of the address read as whatever follows it.
+ */
 static struct sockaddr *
 dup_sockaddr(struct sockaddr *sa, size_t sa_length)
 {
 	struct sockaddr *newsa;
+	size_t alloc_length;
 
-	if ((newsa = malloc(sa_length)) == NULL)
+	/*
+	 * Don't truncate an address that is longer than a
+	 * struct sockaddr_storage, e.g. a struct sockaddr_dl with a
+	 * long link-layer address.
+	 */
+	alloc_length = sa_length < sizeof (struct sockaddr_storage) ?
+	    sizeof (struct sockaddr_storage) : sa_length;
+	if ((newsa = calloc(1, alloc_length)) == NULL)
 		return (NULL);
 	return (memcpy(newsa, sa, sa_length));
 }
